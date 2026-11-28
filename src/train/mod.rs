@@ -107,6 +107,7 @@ fn train_passed(
             }
             Err(e) => return Err(LandmarkScanFailed(Box::new(e))),
         }
+        // break;
     }
 
     Ok(())

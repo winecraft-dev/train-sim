@@ -34,6 +34,7 @@ pub struct Zone {
 #[derive(Debug, Clone, Copy)]
 pub enum ZoneStatus {
     Clear,
+    #[allow(unused)]
     Occupied(usize),
 }
 
@@ -46,20 +47,18 @@ impl Zone {
     }
 
     pub fn crossed(&mut self, axle: Entity, entry: bool) -> Option<ZoneStatus> {
+        // TODO
         if entry {
             if self.axles.contains(&axle) {
-                None
             } else {
                 self.axles.insert(axle);
-                Some(ZoneStatus::Occupied(self.axles.len()))
             }
         } else {
             if self.axles.remove(&axle) {
-                Some(ZoneStatus::Clear)
             } else {
-                None
             }
         }
+        None
     }
 }
 
@@ -86,5 +85,5 @@ fn axle_crossed(
     };
 
     let res = zone.crossed(passed.axle, passed.aligned);
-    // println!("Zone[{}] crossed: {:?}, {:?}", e_zone, passed.axle, res);
+    // emit event
 }

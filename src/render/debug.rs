@@ -1,4 +1,4 @@
-use bevy::{color::palettes::css, prelude::*};
+use bevy::{color::palettes::css, math::VectorSpace, prelude::*};
 
 use crate::{
     landmark::Landmark,
@@ -51,14 +51,14 @@ fn init_config(mut commands: Commands) {
 fn render_tracks(
     mut gizmos: Gizmos,
     nodes: Query<&Transform, With<TrackNode>>,
-    segments: Query<&TrackSegment>,
+    segments: Query<(Entity, &TrackSegment)>,
 ) {
-    for segment in segments {
-        let a = nodes.get(segment.nodes.0).unwrap().translation; // pretty common use case to get a node's position, maybe make a SystemParam
-        let b = nodes.get(segment.nodes.1).unwrap().translation;
+    for (e_segment, segment) in segments {
+        let a = nodes.get(segment.nodes.0).unwrap().translation.xy(); // pretty common use case to get a node's position, maybe make a SystemParam
+        let b = nodes.get(segment.nodes.1).unwrap().translation.xy();
         match segment.variant {
             TrackVariant::Straight => {
-                gizmos.line_2d(a.xy(), b.xy(), css::DIM_GRAY);
+                gizmos.line_2d(a, b, css::DIM_GRAY);
             }
             TrackVariant::Curved {
                 center,
@@ -66,9 +66,11 @@ fn render_tracks(
                 radius: _,
             } => {
                 let center = nodes.get(center).unwrap().translation;
-                gizmos.short_arc_2d_between(center.xy(), a.xy(), b.xy(), css::DIM_GRAY);
+                gizmos.short_arc_2d_between(center.xy(), a, b, css::DIM_GRAY);
             }
         };
+        let center = (a + b) / 2.0;
+        gizmos.text_2d(center, &e_segment.to_string(), 5.0, Vec2::ZERO, css::AQUA);
     }
 }
 
