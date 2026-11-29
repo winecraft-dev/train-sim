@@ -1,10 +1,22 @@
 use bevy::{ecs::system::SystemParam, prelude::*};
+use queues::{CircularBuffer, IsQueue};
 
 use crate::{
     error::SimError::{self, BrokenNodeReference, BrokenSegmentReference, NoNeighborSegment},
     loc::{Dir, Loc},
     track::{TrackSegment, switch::NodeVariant},
 };
+
+pub const DEFAULT_TRAVERSAL_CAPACITY: usize = 5;
+
+#[derive(Component, Deref, DerefMut)]
+pub struct TraversePath(CircularBuffer<Entity>);
+
+impl TraversePath {
+    pub fn new() -> Self {
+        Self(CircularBuffer::new(DEFAULT_TRAVERSAL_CAPACITY))
+    }
+}
 
 #[derive(SystemParam)]
 pub struct Traverser<'w, 's> {
@@ -13,7 +25,12 @@ pub struct Traverser<'w, 's> {
 }
 
 impl<'w, 's> Traverser<'w, 's> {
-    pub fn traverse(&self, mut loc: Loc, distance: f32) -> Result<Loc, SimError> {
+    pub fn traverse(
+        &self,
+        mut loc: Loc,
+        distance: f32,
+        mut path: Option<&mut TraversePath>,
+    ) -> Result<Loc, SimError> {
         loc.distance += distance;
 
         loop {
@@ -39,6 +56,10 @@ impl<'w, 's> Traverser<'w, 's> {
                 Ok(s) => s,
                 Err(_) => return Err(BrokenSegmentReference(e_next)),
             };
+
+            if let Some(ref mut path) = path {
+                path.add(e_next).unwrap(); // TODO
+            }
 
             loc.track = e_next;
             loc.dir = select_direction(loc.dir, current_track, next_track);

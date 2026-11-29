@@ -6,7 +6,10 @@ use crate::{
         InvalidTrainLoc, NoCars, NoRearAxle,
     },
     landmark::Landmark,
-    loc::{Dir, Loc, traverser::Traverser},
+    loc::{
+        Dir, Loc,
+        traverser::{TraversePath, Traverser},
+    },
     train::{Car, Train, axle::Axle},
 };
 
@@ -24,34 +27,39 @@ pub struct TrainMover<'w, 's> {
 }
 
 impl<'w, 's> TrainMover<'w, 's> {
-    pub fn calculate_movement(&self, train: (Loc, &Train)) -> Result<CalculatedMove, SimError> {
-        let (train_loc, train) = train;
+    pub fn calculate_movement(
+        &self,
+        train: (Loc, &Train, &mut TraversePath),
+    ) -> Result<CalculatedMove, SimError> {
+        let (train_loc, train, path) = train;
 
         let mut cursor = train_loc;
         let mut movement: CalculatedMove = Vec::new();
 
         let speed = -cursor.dir.vector(train.speed);
-        cursor = match self.traverser.traverse(cursor, speed) {
+        cursor = match self.traverser.traverse(cursor, speed, Some(path)) {
             Ok(l) => l,
             Err(e) => return Err(InvalidTrainLoc(Box::new(e))),
         };
 
         for car in 0..train.cars {
             let front_axle = cursor;
-            cursor = match self
-                .traverser
-                .traverse(cursor, cursor.dir.vector(train.axle_distance))
-            {
+            cursor = match self.traverser.traverse(
+                cursor,
+                cursor.dir.vector(train.axle_distance),
+                Some(path),
+            ) {
                 Ok(l) => l,
                 Err(e) => return Err(InvalidRearAxleLoc(Box::new(e))),
             };
             let rear_axle = cursor;
             movement.push((front_axle, rear_axle));
             if car < train.cars {
-                cursor = match self
-                    .traverser
-                    .traverse(cursor, cursor.dir.vector(train.car_distance))
-                {
+                cursor = match self.traverser.traverse(
+                    cursor,
+                    cursor.dir.vector(train.car_distance),
+                    Some(path),
+                ) {
                     Ok(l) => l,
                     Err(e) => return Err(InvalidTrainLoc(Box::new(e))),
                 }

@@ -8,7 +8,7 @@ pub mod store;
 use crate::{
     error::SimError::{self, LandmarkScanFailed},
     landmark::{Landmark, LandmarkPassed, scanner::Scanner},
-    loc::Loc,
+    loc::{Loc, traverser::TraversePath},
     signal::control::{Effect, SignalCommand},
     train::{
         axle::project_axle_positions,
@@ -52,11 +52,14 @@ fn move_trains(
     mut commands: Commands,
     scanner: Scanner,
     mut mover: TrainMover,
-    mut trains: Query<(Entity, &mut Loc, &Train), (Without<Derailed>, Without<Landmark>)>,
+    mut trains: Query<
+        (Entity, &mut Loc, &Train, &mut TraversePath),
+        (Without<Derailed>, Without<Landmark>),
+    >,
 ) {
-    for (e_train, mut loc, train) in trains.iter_mut() {
-        let calculated = match mover.calculate_movement((*loc, train)) {
-            Ok(l) => l,
+    for (e_train, mut loc, train, mut path) in trains.iter_mut() {
+        let calculated = match mover.calculate_movement((*loc, train, &mut path)) {
+            Ok(c) => c,
             Err(e) => {
                 eprintln!("Problem calc train[{}] move: {:?}", e_train, e);
                 commands.trigger(TrainDerailed(e_train));

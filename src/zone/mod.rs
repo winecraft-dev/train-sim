@@ -68,6 +68,7 @@ pub struct ZoneUpdate {
     status: ZoneStatus,
 }
 
+#[allow(unused)]
 fn axle_crossed(
     crossed: On<LandmarkPassed>,
     mut commands: Commands,

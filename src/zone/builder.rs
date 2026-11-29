@@ -117,11 +117,11 @@ impl<'w, 's> ZoneBuilder<'w, 's> {
             Some(d) => d,
             None => DEFAULT_OBS_DISTANCE,
         };
-        let signal_loc = match self.cursor.traverse(entry_loc, signal_distance) {
+        let signal_loc = match self.cursor.traverse(entry_loc, signal_distance, None) {
             Ok(loc) => loc,
             Err(e) => return Err(InvalidSignalLoc(Box::new(e))),
         };
-        let obv_loc = match self.cursor.traverse(signal_loc, obv_distance) {
+        let obv_loc = match self.cursor.traverse(signal_loc, obv_distance, None) {
             Ok(loc) => loc,
             Err(e) => return Err(InvalidObservableBoundLoc(Box::new(e))),
         };

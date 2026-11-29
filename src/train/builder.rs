@@ -3,7 +3,11 @@ use bevy::{ecs::system::SystemParam, prelude::*};
 use crate::{
     error::SimError::{self, InvalidRearAxleLoc, InvalidTrainLoc},
     loader::wire,
-    loc::{Loc, locator::Locator, traverser::Traverser},
+    loc::{
+        Loc,
+        locator::Locator,
+        traverser::{TraversePath, Traverser},
+    },
     train::{Car, Train, axle::Axle, store::TrainStore},
 };
 
@@ -24,7 +28,11 @@ impl<'w, 's> TrainBuilder<'w, 's> {
         let train = Self::create_train(params);
         let e_train = self
             .commands
-            .spawn((GlobalTransform::default(), train.clone()))
+            .spawn((
+                GlobalTransform::default(),
+                TraversePath::new(),
+                train.clone(),
+            ))
             .id();
         self.store.insert(e_train);
 
@@ -45,7 +53,7 @@ impl<'w, 's> TrainBuilder<'w, 's> {
             if car < train.cars {
                 loc = match self
                     .cursor
-                    .traverse(loc, loc.dir.vector(train.car_distance))
+                    .traverse(loc, loc.dir.vector(train.car_distance), None)
                 {
                     Ok(l) => l,
                     Err(e) => return Err(InvalidTrainLoc(Box::new(e))),
@@ -81,7 +89,7 @@ impl<'w, 's> TrainBuilder<'w, 's> {
         let main_loc = *loc;
         *loc = match self
             .cursor
-            .traverse(main_loc, main_loc.dir.vector(train.axle_distance))
+            .traverse(main_loc, main_loc.dir.vector(train.axle_distance), None)
         {
             Ok(l) => l,
             Err(e) => return Err(InvalidRearAxleLoc(Box::new(e))),
