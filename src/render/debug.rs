@@ -5,8 +5,8 @@ use crate::{
     loc::{Dir, Loc},
     signal::{Aspect, ObservableBound, Signal},
     track::{TrackNode, TrackSegment, TrackVariant, switch::NodeVariant},
-    train::{Train, axle::Axle, builder::DEFAULT_AXLE_DISTANCE},
-    zone::{AxleCounter, Zone},
+    train::{Car, Train, axle::Axle},
+    zone::{AxleCounter, Zone, ZoneStatus},
 };
 
 pub struct DebugRenderPlugin;
@@ -51,14 +51,14 @@ fn init_config(mut commands: Commands) {
 fn render_tracks(
     mut gizmos: Gizmos,
     nodes: Query<&Transform, With<TrackNode>>,
-    segments: Query<&TrackSegment>,
+    segments: Query<(Entity, &TrackSegment)>,
 ) {
-    for segment in segments {
-        let a = nodes.get(segment.nodes.0).unwrap().translation; // pretty common use case to get a node's position, maybe make a SystemParam
-        let b = nodes.get(segment.nodes.1).unwrap().translation;
+    for (e_segment, segment) in segments {
+        let a = nodes.get(segment.nodes.0).unwrap().translation.xy(); // pretty common use case to get a node's position, maybe make a SystemParam
+        let b = nodes.get(segment.nodes.1).unwrap().translation.xy();
         match segment.variant {
             TrackVariant::Straight => {
-                gizmos.line_2d(a.xy(), b.xy(), css::DIM_GRAY);
+                gizmos.line_2d(a, b, css::DIM_GRAY);
             }
             TrackVariant::Curved {
                 center,
@@ -66,37 +66,64 @@ fn render_tracks(
                 radius: _,
             } => {
                 let center = nodes.get(center).unwrap().translation;
-                gizmos.short_arc_2d_between(center.xy(), a.xy(), b.xy(), css::DIM_GRAY);
+                gizmos.short_arc_2d_between(center.xy(), a, b, css::DIM_GRAY);
             }
         };
+        let center = (a + b) / 2.0;
+        gizmos.text_2d(center, &e_segment.to_string(), 5.0, Vec2::ZERO, css::AQUA);
     }
 }
 
 fn render_trains(
     mut gizmos: Gizmos,
-    trains: Query<(Entity, &Transform), With<Train>>,
+    trains: Query<(Entity, &Transform, &Train)>,
+    cars: Query<(Entity, &Transform), (With<Car>, Without<Train>)>,
+    rear_axles: Query<&Transform, (With<Axle>, Without<Car>, Without<Train>)>,
     children: Query<&Children>,
-    rear_axles: Query<&Transform, (With<Axle>, Without<Train>)>,
 ) {
-    for (e_train, train_pos) in trains {
-        let main_pos = train_pos.translation.xy();
+    for (e_train, train_pos, train) in trains {
+        let Ok(c_train) = children.get(e_train) else {
+            continue;
+        };
 
-        let e_rear = children.get(e_train).unwrap()[0];
-        let rear_pos = rear_axles.get(e_rear).unwrap().translation.xy();
+        let cars: Vec<(Entity, Vec2)> = c_train
+            .iter()
+            .filter_map(|e| cars.get(e).ok())
+            .map(|(e, t)| (e, t.translation.xy()))
+            .collect();
 
-        let center = main_pos - (main_pos - rear_pos) / 2.0;
-        let angle = (main_pos - rear_pos).to_angle();
-        let arrow_pos = (main_pos - rear_pos).normalize() * 30.0 + main_pos;
-        gizmos.rect_2d(
-            Isometry2d::new(
-                center, // position
-                Rot2::radians(angle),
-            ),
-            Vec2::new(DEFAULT_AXLE_DISTANCE + 20.0, 20.0),
-            css::GRAY,
-        );
-        gizmos.arrow_2d(center, arrow_pos, css::ORANGE_RED);
+        for (e_car, car_pos) in cars {
+            let Ok(c_car) = children.get(e_car) else {
+                continue;
+            };
+
+            let rear_pos: Vec2 = c_car
+                .iter()
+                .filter_map(|e| rear_axles.get(e).ok())
+                .map(|t| t.translation.xy())
+                .collect::<Vec<Vec2>>()[0]; // CLEANUP
+            render_car(&mut gizmos, car_pos, rear_pos, train);
+        }
+
+        let car_pos = train_pos.translation.xy();
+        let rear_pos: Vec2 = c_train
+            .iter()
+            .filter_map(|e| rear_axles.get(e).ok())
+            .map(|t| t.translation.xy())
+            .collect::<Vec<Vec2>>()[0]; // CLEANUP
+        render_car(&mut gizmos, car_pos, rear_pos, train);
     }
+}
+
+#[allow(unused)]
+fn render_car(gizmos: &mut Gizmos, car_pos: Vec2, rear_pos: Vec2, train: &Train) {
+    let center = car_pos - (car_pos - rear_pos) / 2.0;
+    let angle = (car_pos - rear_pos).to_angle();
+    gizmos.rect_2d(
+        Isometry2d::new(center, Rot2::radians(angle)),
+        Vec2::new(70.0, 20.0), // USE TRAIN VALUES
+        css::GRAY,
+    );
 }
 
 fn render_switches(
@@ -130,14 +157,14 @@ fn render_switches(
 
 fn render_facing(
     mut gizmos: Gizmos,
-    facing: Query<(&Loc, &Dir, &Transform)>,
+    facing: Query<(&Loc, &Transform)>,
     segments: Query<&TrackSegment>,
     switches: Query<&Transform>,
 ) {
-    for (loc, facing, facing_pos) in facing {
+    for (loc, facing_pos) in facing {
         let facing_pos = facing_pos.translation.xy();
         let segment = segments.get(loc.track).unwrap();
-        let facing_switch = match facing {
+        let facing_switch = match loc.dir {
             Dir::A => segment.nodes.0,
             Dir::B => segment.nodes.1,
         };
@@ -197,16 +224,25 @@ fn render_zones(
             .map(|t| t.translation.xy())
             .collect();
 
+        let mut occupation: usize = 0;
+        let color = match zone.status() {
+            ZoneStatus::Clear => css::MAGENTA,
+            ZoneStatus::Occupied => {
+                occupation = zone.axles.len();
+                css::DARK_MAGENTA
+            }
+        };
+
         let center: Vec2 = counter_positions.iter().sum::<Vec2>() / counter_positions.len() as f32;
         for cpos in counter_positions {
             gizmos.line_2d(cpos, center, css::MEDIUM_PURPLE);
         }
         gizmos.text_2d(
             center,
-            &format!("<{}>", zone.count),
+            &format!("<{}>", occupation),
             12.0,
             Vec2::ZERO,
-            css::BLUE_VIOLET,
+            color,
         );
     }
 }
