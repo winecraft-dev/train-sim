@@ -24,7 +24,7 @@ pub struct TrainMover<'w, 's> {
 }
 
 impl<'w, 's> TrainMover<'w, 's> {
-    pub fn calculate_movement(&self, train: (Loc, &Train)) -> Result<CalculatedMove, SimError> {
+    pub fn calculate_movement(&mut self, train: (Loc, &Train)) -> Result<CalculatedMove, SimError> {
         let (train_loc, train) = train;
 
         let mut cursor = train_loc;
@@ -126,7 +126,7 @@ impl<'w, 's> TrainMover<'w, 's> {
 
 pub type CalculatedMove = Vec<(Loc, Loc)>;
 
-#[derive(Debug)]
+#[derive(Event, Debug)]
 pub struct TrainMoved {
     pub train: Entity,
     pub movement: Vec<AxleMoved>,

@@ -9,11 +9,11 @@ use crate::{
 #[derive(SystemParam)]
 pub struct Traverser<'w, 's> {
     segments: Query<'w, 's, &'static TrackSegment>,
-    nodes: Query<'w, 's, &'static NodeVariant>,
+    nodes: Query<'w, 's, &'static mut NodeVariant>,
 }
 
 impl<'w, 's> Traverser<'w, 's> {
-    pub fn traverse(&self, mut loc: Loc, distance: f32) -> Result<Loc, SimError> {
+    pub fn traverse(&mut self, mut loc: Loc, distance: f32) -> Result<Loc, SimError> {
         loc.distance += distance;
 
         loop {
@@ -26,11 +26,11 @@ impl<'w, 's> Traverser<'w, 's> {
                 None => return Ok(loc),
             };
 
-            let switch = match self.nodes.get(e_switch) {
+            let mut switch = match self.nodes.get_mut(e_switch) {
                 Ok(s) => s,
                 Err(_) => return Err(BrokenNodeReference(e_switch)),
             };
-            let e_next = match switch.next_segment(loc.track) {
+            let e_next = match switch.next_segment_mut(loc.track) {
                 Some(segment) => segment,
                 None => return Err(NoNeighborSegment),
             };
@@ -48,37 +48,6 @@ impl<'w, 's> Traverser<'w, 's> {
                 next_track.length - overflow_distance.abs()
             };
         }
-    }
-
-    pub fn next_track(&self, loc: &mut Loc) -> Result<(), SimError> {
-        let current_track = match self.segments.get(loc.track) {
-            Ok(s) => s,
-            Err(_) => return Err(BrokenSegmentReference(loc.track)),
-        };
-        let e_switch = match loc.dir {
-            Dir::A => current_track.nodes.0,
-            Dir::B => current_track.nodes.1,
-        };
-        let switch = match self.nodes.get(e_switch) {
-            Ok(n) => n,
-            Err(_) => return Err(BrokenNodeReference(e_switch)),
-        };
-        let e_next = match switch.next_segment(loc.track) {
-            Some(s) => s,
-            None => return Err(NoNeighborSegment),
-        };
-        let next_track = match self.segments.get(e_next) {
-            Ok(s) => s,
-            Err(_) => return Err(BrokenSegmentReference(e_next)),
-        };
-        loc.track = e_next;
-        loc.dir = select_direction(loc.dir, current_track, next_track);
-        loc.distance = if next_track.nodes.0 == e_switch {
-            0.0
-        } else {
-            next_track.length
-        };
-        Ok(())
     }
 
     fn exited(&self, loc: &Loc, track: &TrackSegment) -> Option<(Entity, f32)> {

@@ -33,6 +33,36 @@ pub enum NodeVariant {
 }
 
 impl NodeVariant {
+    pub fn next_segment_mut(&mut self, current: Entity) -> Option<Entity> {
+        match self {
+            NodeVariant::Track(a, b) => {
+                if *a == current {
+                    return Some(*b);
+                } else if *b == current {
+                    return Some(*a);
+                }
+            }
+            NodeVariant::Switch {
+                control,
+                inlet,
+                outlet,
+            } => {
+                if *inlet == current {
+                    return Some(outlet[*control].clone());
+                } else {
+                    for i in 0..outlet.len() {
+                        if outlet[i] == current {
+                            *control = i;
+                        }
+                    }
+                    return Some(*inlet);
+                }
+            }
+            _ => {}
+        };
+        None
+    }
+
     pub fn next_segment(&self, current: Entity) -> Option<Entity> {
         match self {
             NodeVariant::Track(a, b) => {

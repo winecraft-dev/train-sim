@@ -1,4 +1,4 @@
-use bevy::{color::palettes::css, math::VectorSpace, prelude::*};
+use bevy::{color::palettes::css, prelude::*};
 
 use crate::{
     landmark::Landmark,
@@ -224,10 +224,13 @@ fn render_zones(
             .map(|t| t.translation.xy())
             .collect();
 
-        let zone_status = zone.status();
-        let color = match zone_status {
+        let mut occupation: usize = 0;
+        let color = match zone.status() {
             ZoneStatus::Clear => css::MAGENTA,
-            ZoneStatus::Occupied(_) => css::DARK_MAGENTA,
+            ZoneStatus::Occupied => {
+                occupation = zone.axles.len();
+                css::DARK_MAGENTA
+            }
         };
 
         let center: Vec2 = counter_positions.iter().sum::<Vec2>() / counter_positions.len() as f32;
@@ -236,7 +239,7 @@ fn render_zones(
         }
         gizmos.text_2d(
             center,
-            &format!("<{:#?}>", zone_status),
+            &format!("<{}>", occupation),
             12.0,
             Vec2::ZERO,
             color,

@@ -6,7 +6,6 @@ pub mod mover;
 pub mod store;
 
 use crate::{
-    error::SimError::{self, LandmarkScanFailed},
     landmark::{Landmark, LandmarkPassed, scanner::Scanner},
     loc::Loc,
     signal::control::{Effect, SignalCommand},
@@ -23,6 +22,7 @@ impl Plugin for TrainPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(PreStartup, TrainStore::init)
             .add_systems(Update, (move_trains, project_axle_positions).chain())
+            .add_observer(train_passed)
             .add_observer(train_derailed)
             .add_observer(train_signaled);
     }
@@ -50,7 +50,6 @@ pub struct Derailed;
 
 fn move_trains(
     mut commands: Commands,
-    scanner: Scanner,
     mut mover: TrainMover,
     mut trains: Query<(Entity, &mut Loc, &Train), (Without<Derailed>, Without<Landmark>)>,
 ) {
@@ -73,27 +72,13 @@ fn move_trains(
         };
         moved.speed_direction(train.speed);
 
-        // for axle in moved.movement.iter() {
-        //     print!("{:?},", axle.from.dir);
-        // }
-        // println!("");
-
-        if let Err(e) = train_passed(&scanner, &mut commands, moved) {
-            eprintln!(
-                "Problem checking if train[{}] passed landmarks: {:?}",
-                e_train, e
-            );
-            continue;
-        }
+        commands.trigger(moved);
     }
 }
 
-fn train_passed(
-    scanner: &Scanner,
-    commands: &mut Commands,
-    moved: TrainMoved,
-) -> Result<(), SimError> {
-    for axle_moved in moved.movement {
+fn train_passed(moved: On<TrainMoved>, mut commands: Commands, scanner: Scanner) {
+    let moved = moved.event();
+    for axle_moved in moved.movement.iter() {
         match scanner.scan(axle_moved.from, axle_moved.to) {
             Ok(p) => {
                 for (e_landmark, aligned) in p {
@@ -105,12 +90,12 @@ fn train_passed(
                     });
                 }
             }
-            Err(e) => return Err(LandmarkScanFailed(Box::new(e))),
+            Err(e) => {
+                eprintln!("Problem scanning for landmarks: {:?}", e);
+                continue;
+            }
         }
-        // break;
     }
-
-    Ok(())
 }
 
 fn train_derailed(
