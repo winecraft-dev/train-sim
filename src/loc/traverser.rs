@@ -10,7 +10,8 @@ use crate::{
 pub const DEFAULT_TRAVERSAL_CAPACITY: usize = 5;
 
 #[derive(Component, Deref, DerefMut)]
-pub struct TraversePath(CircularBuffer<Entity>);
+pub struct TraversePath(CircularBuffer<SwitchConfig>);
+pub type SwitchConfig = (Entity, usize);
 
 impl TraversePath {
     pub fn new() -> Self {
@@ -29,7 +30,7 @@ impl<'w, 's> Traverser<'w, 's> {
         &self,
         mut loc: Loc,
         distance: f32,
-        mut path: Option<&mut TraversePath>,
+        path: Option<&mut TraversePath>,
     ) -> Result<Loc, SimError> {
         loc.distance += distance;
 
@@ -38,37 +39,44 @@ impl<'w, 's> Traverser<'w, 's> {
                 Ok(s) => s,
                 Err(_) => return Err(BrokenSegmentReference(loc.track)),
             };
-            let (e_switch, overflow_distance) = match self.exited(&loc, current_track) {
+            let (e_node, overflow_distance) = match self.exited(&loc, current_track) {
                 Some(exit) => exit,
                 None => return Ok(loc),
             };
 
-            let switch = match self.nodes.get(e_switch) {
-                Ok(s) => s,
-                Err(_) => return Err(BrokenNodeReference(e_switch)),
-            };
-            let e_next = match switch.next_segment(loc.track) {
-                Some(segment) => segment,
-                None => return Err(NoNeighborSegment),
-            };
-
+            let e_next = self.next_segment(e_node, loc.track, &path)?;
             let next_track = match self.segments.get(e_next) {
                 Ok(s) => s,
                 Err(_) => return Err(BrokenSegmentReference(e_next)),
             };
 
-            if let Some(ref mut path) = path {
-                path.add(e_next).unwrap(); // TODO
-            }
-
             loc.track = e_next;
             loc.dir = select_direction(loc.dir, current_track, next_track);
-            loc.distance = if next_track.nodes.0 == e_switch {
+            loc.distance = if next_track.nodes.0 == e_node {
                 overflow_distance.abs()
             } else {
                 next_track.length - overflow_distance.abs()
             };
         }
+    }
+
+    pub fn next_segment(
+        &self,
+        e_node: Entity,
+        current: Entity,
+        mut path: &Option<&mut TraversePath>,
+    ) -> Result<Entity, SimError> {
+        let node = match self.nodes.get(e_node) {
+            Ok(s) => s,
+            Err(_) => return Err(BrokenNodeReference(e_node)),
+        };
+
+        let e_next = match node.next_segment(current) {
+            Some(segment) => segment,
+            None => return Err(NoNeighborSegment),
+        };
+
+        Ok(e_next)
     }
 
     pub fn next_track(&self, loc: &mut Loc) -> Result<(), SimError> {
