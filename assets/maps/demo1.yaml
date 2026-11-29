@@ -53,28 +53,59 @@ tracks:
       center: 16
 zones:
   - entrys:
-      - { track: 0, progress: 0.1, dir: B }
+      - { track: 0, progress: 0, dir: B }
     exits:
-      - { track: 0, progress: 0.89, dir: A }
+      - { track: 0, progress: 0.4, dir: A }
+  - entrys:
+      - { track: 0, progress: 0.5, dir: B }
+    exits:
+      - { track: 0, progress: 1.0, dir: A }
+  - entrys:
+      - { track: 1, progress: 0.1, dir: B }
+    exits:
+      - { track: 2, progress: 0.7, dir: A }
+  - entrys:
+      - { track: 2, progress: 0.8, dir: B }
+    exits:
+      - { track: 4, progress: 0.5, dir: A }
+      - { track: 11, progress: 0.1, dir: A }
+  - entrys:
+      - { track: 11, progress: 0.15, dir: B }
+    exits:
+      - { track: 11, progress: 0.85, dir: A }
+  - entrys:
+      - { track: 9, progress: 0.7, dir: A }
+    exits:
+      - { track: 12, progress: 0.9, dir: A }
+    signal_distance: 15
+    observable_distance: 30
+  - entrys:
+      - { track: 8, progress: 0.5, dir: B }
+      - { track: 11, progress: 0.9, dir: B }
+    exits:
+      - { track: 9, progress: 0.8, dir: B }
+    switches: [15]
+  - entrys:
+      - { track: 4, progress: 0.6, dir: B }
+    exits:
+      - { track: 6, progress: 0.1, dir: A }
+  - entrys:
+      - { track: 6, progress: 0.15, dir: B }
+    exits:
+      - { track: 6, progress: 0.85, dir: A }
+  - entrys:
+      - { track: 6, progress: 0.9, dir: B }
+    exits:
+      - { track: 8, progress: 0.4, dir: A }
   # - entrys:
-  #     - { track: 0, progress: 0.5, dir: B }
+  #     - { track: 11, progress: 0.9, dir: B }
   #   exits:
-  #     - { track: 0, progress: 0.99, dir: A }
-  # - entrys:
-  #     - { track: 0, progress: 1.0, dir: B }
-  #   exits:
-  #     - { track: 2, progress: 0.8, dir: A }
+  #     - { track: 9, progress: 0.9, dir: B }
   # - entrys:
   #     - { track: 12, progress: 0.1, dir: B }
   #   exits:
   #     - { track: 12, progress: 1.0, dir: A }
   #   observable_distance: 50
-  - entrys:
-      - { track: 9, offset: 169, dir: A }
-    exits:
-      - { track: 12, progress: 0.55, dir: A }
-    signal_distance: 15
-    observable_distance: 50
   # - entrys:
   #     - { track: 0, offset: 210, dir: B }
   #   exits:
@@ -155,8 +186,8 @@ zones:
   #     - { track: 8, end: A, offset: 110, dir: A }
 trains:
   - loc: { track: 11, progress: 0.99, dir: B }
-    speed: 0.5
+    speed: 3
     cars: 3
   - loc: { track: 11, progress: 0.49, dir: B }
-    speed: 0.5
+    speed: 5
     cars: 3
