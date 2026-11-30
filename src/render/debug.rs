@@ -19,7 +19,7 @@ impl Plugin for DebugRenderPlugin {
                 render_tracks,
                 render_trains,
                 render_signals,
-                render_zones,
+                render_zones.run_if(should_render_zones),
                 render_facing.run_if(should_render_directions),
                 render_locations.run_if(should_render_locations),
                 render_switches,
@@ -33,7 +33,7 @@ impl Plugin for DebugRenderPlugin {
 pub struct RenderConfig {
     pub directions: bool,
     pub locations: bool,
-    pub blocks: bool,
+    pub zones: bool,
 }
 
 fn should_render_directions(config: Res<RenderConfig>) -> bool {
@@ -44,6 +44,10 @@ fn should_render_locations(config: Res<RenderConfig>) -> bool {
     config.locations
 }
 
+fn should_render_zones(config: Res<RenderConfig>) -> bool {
+    config.zones
+}
+
 fn init_config(mut commands: Commands) {
     commands.insert_resource(RenderConfig::default());
 }
@@ -51,9 +55,9 @@ fn init_config(mut commands: Commands) {
 fn render_tracks(
     mut gizmos: Gizmos,
     nodes: Query<&Transform, With<TrackNode>>,
-    segments: Query<(Entity, &TrackSegment)>,
+    segments: Query<&TrackSegment>,
 ) {
-    for (e_segment, segment) in segments {
+    for segment in segments {
         let a = nodes.get(segment.nodes.0).unwrap().translation.xy(); // pretty common use case to get a node's position, maybe make a SystemParam
         let b = nodes.get(segment.nodes.1).unwrap().translation.xy();
         match segment.variant {
@@ -69,8 +73,6 @@ fn render_tracks(
                 gizmos.short_arc_2d_between(center.xy(), a, b, css::DIM_GRAY);
             }
         };
-        let center = (a + b) / 2.0;
-        gizmos.text_2d(center, &e_segment.to_string(), 5.0, Vec2::ZERO, css::AQUA);
     }
 }
 

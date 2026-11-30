@@ -81,7 +81,7 @@ fn change_render_config(key_input: Res<ButtonInput<KeyCode>>, mut config: ResMut
     if key_input.just_pressed(KeyCode::KeyF) {
         config.directions = !config.directions;
     }
-    if key_input.just_pressed(KeyCode::KeyB) {
-        config.blocks = !config.blocks;
+    if key_input.just_pressed(KeyCode::KeyZ) {
+        config.zones = !config.zones;
     }
 }
