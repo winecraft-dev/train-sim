@@ -5,7 +5,7 @@ use bevy::{ecs::relationship::RelationshipSourceCollection, prelude::*};
 use crate::{
     control::{ClickTarget, TargetClicked},
     error::SimError::{self, BrokenSegmentReference, NodeNotOfSegment},
-    track::{NodeNeighborsComputed, SwitchesSpawned, TrackNode, TrackSegment},
+    track::{SwitchesSpawned, TrackNode, TrackSegment, builder::TrackBuilt},
 };
 
 pub struct SwitchPlugin;
@@ -90,7 +90,7 @@ impl NodeVariant {
 }
 
 pub fn spawn_switches(
-    _neighbors_computed: On<NodeNeighborsComputed>,
+    _neighbors_computed: On<TrackBuilt>,
     mut commands: Commands,
     nodes: Query<(Entity, &TrackNode)>,
     segments: Query<&TrackSegment>,

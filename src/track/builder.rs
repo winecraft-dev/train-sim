@@ -3,7 +3,7 @@ use std::f32::consts::PI;
 use bevy::{ecs::system::SystemParam, prelude::*};
 
 use crate::{
-    error::SimError::{self, BrokenNodeReference},
+    error::SimError::{self, BrokenNodesReference},
     track::{
         TrackNode, TrackSegment, TrackVariant,
         store::{NodeStore, SegmentStore},
@@ -21,7 +21,8 @@ pub struct TrackBuilder<'w, 's> {
     node_store: ResMut<'w, NodeStore>,
     segment_store: ResMut<'w, SegmentStore>,
     commands: Commands<'w, 's>,
-    nodes: Query<'w, 's, &'static Transform, With<TrackNode>>,
+    node_transforms: Query<'w, 's, &'static Transform, With<TrackNode>>,
+    nodes: Query<'w, 's, &'static mut TrackNode>,
 }
 
 impl<'w, 's> TrackBuilder<'w, 's> {
@@ -35,62 +36,52 @@ impl<'w, 's> TrackBuilder<'w, 's> {
     }
 
     pub fn straight(&mut self, a: usize, b: usize) -> Result<Entity, SimError> {
-        let ea = self.node_store.node(a)?;
-        let eb = self.node_store.node(b)?;
-
-        let a = match self.nodes.get(ea) {
-            Ok(transform) => transform.translation.xy(),
-            Err(_) => return Err(BrokenNodeReference(ea)),
-        };
-        let b = match self.nodes.get(eb) {
-            Ok(transform) => transform.translation.xy(),
-            Err(_) => return Err(BrokenNodeReference(eb)),
+        let e_nodes = [self.node_store.node(a)?, self.node_store.node(b)?];
+        let nodes: Vec<Vec2> = match self.node_transforms.get_many(e_nodes) {
+            Ok(n) => n.iter().map(|t| t.translation.xy()).collect(),
+            Err(_) => return Err(BrokenNodesReference(e_nodes.to_vec())),
         };
 
-        let length = self.calculate_straight_length(a, b);
-        let node_angles = self.calculate_straight_node_angles(a, b);
+        let length = Self::calculate_straight_length(nodes[0], nodes[1]);
+        let node_angles = Self::calculate_straight_node_angles(nodes[0], nodes[1]);
 
         let e_segment = self
             .commands
             .spawn(TrackSegment {
-                nodes: (ea, eb),
+                nodes: (e_nodes[0], e_nodes[1]),
                 variant: TrackVariant::Straight,
 
                 length,
                 node_angles,
             })
             .id();
+
         self.segment_store.push(e_segment);
+        self.propagate_neighbors(e_nodes, e_segment)?;
         Ok(e_segment)
     }
 
     pub fn curved(&mut self, a: usize, b: usize, c: usize) -> Result<Entity, SimError> {
-        let ea = self.node_store.node(a)?;
-        let eb = self.node_store.node(b)?;
-        let ec = self.node_store.node(c)?;
+        let e_nodes = [
+            self.node_store.node(a)?,
+            self.node_store.node(b)?,
+            self.node_store.node(c)?,
+        ];
 
-        let a = match self.nodes.get(ea) {
-            Ok(transform) => transform.translation.xy(),
-            Err(_) => return Err(BrokenNodeReference(ea)),
-        };
-        let b = match self.nodes.get(eb) {
-            Ok(transform) => transform.translation.xy(),
-            Err(_) => return Err(BrokenNodeReference(eb)),
-        };
-        let c = match self.nodes.get(ec) {
-            Ok(transform) => transform.translation.xy(),
-            Err(_) => return Err(BrokenNodeReference(ec)),
+        let nodes: Vec<Vec2> = match self.node_transforms.get_many(e_nodes) {
+            Ok(n) => n.iter().map(|t| t.translation.xy()).collect(),
+            Err(_) => return Err(BrokenNodesReference(e_nodes.to_vec())),
         };
 
-        let (angle, radius, length) = self.calculate_curved_data(a, b, c);
-        let node_angles = self.calculate_curved_node_angles(a, b, c, angle);
+        let (angle, radius, length) = Self::calculate_curved_data(nodes[0], nodes[1], nodes[2]);
+        let node_angles = Self::calculate_curved_node_angles(nodes[0], nodes[1], nodes[2], angle);
 
         let e_segment = self
             .commands
             .spawn(TrackSegment {
-                nodes: (ea, eb),
+                nodes: (e_nodes[0], e_nodes[1]),
                 variant: TrackVariant::Curved {
-                    center: ec,
+                    center: e_nodes[2],
                     angle,
                     radius,
                 },
@@ -100,6 +91,7 @@ impl<'w, 's> TrackBuilder<'w, 's> {
             .id();
 
         self.segment_store.push(e_segment);
+        self.propagate_neighbors(e_nodes, e_segment)?;
         Ok(e_segment)
     }
 
@@ -111,11 +103,11 @@ impl<'w, 's> TrackBuilder<'w, 's> {
         self.commands.trigger(TrackBuilt);
     }
 
-    fn calculate_straight_length(&mut self, a: Vec2, b: Vec2) -> f32 {
+    fn calculate_straight_length(a: Vec2, b: Vec2) -> f32 {
         (a - b).length()
     }
 
-    fn calculate_curved_data(&mut self, a: Vec2, b: Vec2, c: Vec2) -> (f32, f32, f32) {
+    fn calculate_curved_data(a: Vec2, b: Vec2, c: Vec2) -> (f32, f32, f32) {
         let angle_a = (a - c).to_angle();
         let angle_b = (b - c).to_angle();
 
@@ -126,19 +118,13 @@ impl<'w, 's> TrackBuilder<'w, 's> {
         (angle, radius, length)
     }
 
-    fn calculate_straight_node_angles(&mut self, a: Vec2, b: Vec2) -> (f32, f32) {
+    fn calculate_straight_node_angles(a: Vec2, b: Vec2) -> (f32, f32) {
         let a_angle = (b - a).to_angle();
         let b_angle = (a - b).to_angle();
         (a_angle, b_angle)
     }
 
-    fn calculate_curved_node_angles(
-        &mut self,
-        a: Vec2,
-        b: Vec2,
-        c: Vec2,
-        angle: f32,
-    ) -> (f32, f32) {
+    fn calculate_curved_node_angles(a: Vec2, b: Vec2, c: Vec2, angle: f32) -> (f32, f32) {
         let mut a_angle = (a - c).to_angle();
         let mut b_angle = (b - c).to_angle();
 
@@ -151,5 +137,17 @@ impl<'w, 's> TrackBuilder<'w, 's> {
         }
 
         (a_angle, b_angle)
+    }
+
+    fn propagate_neighbors<const N: usize>(
+        &mut self,
+        nodes: [Entity; N],
+        segment: Entity,
+    ) -> Result<(), SimError> {
+        match self.nodes.get_many_mut(nodes) {
+            Ok(mut n) => n.iter_mut().for_each(|n| n.neighbors.push(segment)),
+            Err(_) => return Err(BrokenNodesReference(nodes.to_vec())),
+        };
+        Ok(())
     }
 }

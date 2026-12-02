@@ -1,7 +1,6 @@
 use bevy::prelude::*;
 
 use crate::track::{
-    builder::TrackBuilt,
     store::{NodeStore, SegmentStore},
     switch::SwitchPlugin,
 };
@@ -15,13 +14,9 @@ pub struct TrackPlugin;
 impl Plugin for TrackPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(SwitchPlugin)
-            .add_systems(PreStartup, (NodeStore::init, SegmentStore::init))
-            .add_observer(compute_node_neighbors);
+            .add_systems(PreStartup, (NodeStore::init, SegmentStore::init));
     }
 }
-
-#[derive(Event)]
-pub struct NodeNeighborsComputed;
 
 #[derive(Event)]
 pub struct SwitchesSpawned;
@@ -70,30 +65,4 @@ impl TrackSegment {
             None
         }
     }
-}
-
-pub fn compute_node_neighbors(
-    _track_updated: On<TrackBuilt>,
-    mut commands: Commands,
-    mut nodes: Query<&mut TrackNode>,
-    segments: Query<(Entity, &TrackSegment)>,
-) {
-    for (entity, segment) in segments {
-        let a = segment.nodes.0;
-        let b = segment.nodes.1;
-        let segment_nodes = match nodes.get_many_mut([a, b]) {
-            Ok(n) => n,
-            Err(_) => {
-                eprintln!(
-                    "computing node neighbors, could not find: a:{} or b:{}",
-                    a, b
-                );
-                continue;
-            }
-        };
-        for mut s_node in segment_nodes {
-            s_node.neighbors.push(entity);
-        }
-    }
-    commands.trigger(NodeNeighborsComputed);
 }

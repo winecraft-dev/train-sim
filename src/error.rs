@@ -12,6 +12,9 @@ pub enum SimError {
     #[error("reference to node broken: {0}")]
     BrokenNodeReference(Entity),
 
+    #[error("reference to nodes broken: {0:?}")]
+    BrokenNodesReference(Vec<Entity>),
+
     #[error("reference to train car broken: {0}")]
     BrokenTrainCarReference(Entity),
 
