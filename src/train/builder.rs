@@ -19,6 +19,11 @@ const DEFAULT_TRAIN_SPEED: f32 = 0.3;
 const DEFAULT_AXLE_DISTANCE: f32 = 50.0;
 const DEFAULT_CAR_DISTANCE: f32 = 30.0;
 
+// TODO:
+// train/mover.rs precalculates locations before attempting to create
+// and throws errors for Traverser issues. Same should be done here
+// so any error in that process will prevent anything from spawning
+
 impl<'w, 's> TrainBuilder<'w, 's> {
     pub fn from_wire(&mut self, params: &wire::Train) -> Result<Entity, SimError> {
         let train = Self::create_train(params);

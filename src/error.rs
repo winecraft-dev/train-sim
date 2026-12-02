@@ -39,14 +39,23 @@ pub enum SimError {
     #[error("invalid train location: {0:?}")]
     InvalidTrainLoc(Box<SimError>),
 
+    #[error("invalid junction variant ({0}:{1})")]
+    InvalidJunctionVariant(usize, usize),
+
     #[error("invalid train axle location: {0:?}")]
     InvalidRearAxleLoc(Box<SimError>),
+
+    #[error("invalid node variant, expected switch: {0:?}")]
+    InvalidNodeVariant(Entity),
 
     #[error("no rear axle found for car: {0:?}")]
     NoRearAxle(Entity),
 
     #[error("no cars found for train: {0:?}")]
     NoCars(Entity),
+
+    #[error("no switches provided for junction: {0:?}")]
+    NoSwitchesForJunction(Entity),
 
     #[error("conversion from wire format failed: {0:?}")]
     WireConversionFailed(Box<SimError>),

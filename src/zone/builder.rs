@@ -2,7 +2,10 @@ use bevy::{ecs::system::SystemParam, prelude::*};
 
 use crate::{
     control::ClickTarget,
-    error::SimError::{self, InvalidObservableBoundLoc, InvalidSignalLoc},
+    error::SimError::{
+        self, InvalidJunctionVariant, InvalidObservableBoundLoc, InvalidSignalLoc,
+        NoSwitchesForJunction,
+    },
     landmark::Landmark,
     loader::wire,
     loc::{Loc, locator::Locator, traverser::Traverser},
@@ -32,6 +35,11 @@ pub struct ZonesBuilt;
 const DEFAULT_SIGNAL_DISTANCE: f32 = -15.0;
 const DEFAULT_OBS_DISTANCE: f32 = -50.0;
 
+// TODO:
+// train/mover.rs precalculates locations before attempting to create
+// and throws errors for Traverser issues. Same should be done here
+// so any error in that process will prevent anything from spawning
+
 impl<'w, 's> ZoneBuilder<'w, 's> {
     pub fn from_wire(&mut self, zone: &wire::Zone) -> Result<Entity, SimError> {
         let e_zone = self
@@ -43,7 +51,7 @@ impl<'w, 's> ZoneBuilder<'w, 's> {
         let e_switches = self.fetch_switches(zone)?;
         let exit_n = self.spawn_exits(e_zone, zone)?;
 
-        self.classify_zone(e_zone, e_signals, e_switches, exit_n);
+        self.classify_zone(e_zone, e_signals, e_switches, exit_n)?;
         self.store.push(e_zone);
 
         Ok(e_zone)
@@ -55,29 +63,40 @@ impl<'w, 's> ZoneBuilder<'w, 's> {
         e_signals: Vec<Entity>,
         e_switches: Vec<Entity>,
         exit_n: usize,
-    ) {
+    ) -> Result<(), SimError> {
         let entry_n = e_signals.len();
 
         if (entry_n, exit_n) == (1, 1) {
             self.commands.entity(zone).insert(Block {
                 entry_signal: e_signals[0],
             });
-            return;
+            return Ok(());
         }
         let junction = match (entry_n, exit_n) {
-            (1, 2) => Junction::Split1_2 {
-                signal: e_signals[0],
-            },
+            (1, 2) => {
+                if e_switches.len() != 1 {
+                    return Err(NoSwitchesForJunction(zone));
+                }
+                Junction::Split1_2 {
+                    switch: e_switches[0],
+                    signal: e_signals[0],
+                }
+            }
             (2, 1) => {
+                if e_switches.len() != 1 {
+                    return Err(NoSwitchesForJunction(zone));
+                }
                 self.junction_lookup.insert(e_switches[0], zone);
                 Junction::Merge2_1 {
                     signals: [e_signals[0], e_signals[1]],
+                    switch: e_switches[0],
                     control: 0,
                 }
             }
-            _ => todo!(),
+            _ => return Err(InvalidJunctionVariant(entry_n, exit_n)),
         };
         self.commands.entity(zone).insert(junction);
+        Ok(())
     }
 
     pub fn spawn_signals(

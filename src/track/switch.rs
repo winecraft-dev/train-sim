@@ -170,18 +170,19 @@ fn split_ports(
     }
 }
 
+#[derive(Component)]
+pub struct LockedSwitch;
+
 fn switch_clicked(
     clicked: On<TargetClicked>,
     mut commands: Commands,
-    mut switches: Query<&mut NodeVariant>,
+    mut switches: Query<&mut NodeVariant, Without<LockedSwitch>>,
 ) {
     let e_switch = clicked.event().0;
     if let Ok(mut switch) = switches.get_mut(e_switch) {
         match &mut *switch {
             NodeVariant::Switch {
-                control,
-                inlet: _,
-                outlet,
+                control, outlet, ..
             } => {
                 *control = (*control + 1) % outlet.len();
                 commands.trigger(SwitchUpdate {
