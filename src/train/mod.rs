@@ -124,7 +124,7 @@ fn train_signaled(
     let SignalCommand {
         effect,
         train: e_train,
-        signal: _,
+        ..
     } = *signaled.event();
 
     let (mut train, stopped) = match trains.get_mut(e_train) {

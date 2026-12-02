@@ -44,7 +44,7 @@ fn load_railway(mut commands: Commands, asset_server: Res<AssetServer>) {
 
 fn railway_loaded(mut commands: Commands, mut events: MessageReader<AssetEvent<Railway>>) {
     for event in events.read() {
-        let AssetEvent::LoadedWithDependencies { id: _ } = event else {
+        let AssetEvent::LoadedWithDependencies { .. } = event else {
             continue;
         };
         commands.trigger(RailwayReloaded);

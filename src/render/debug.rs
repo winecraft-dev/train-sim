@@ -64,11 +64,7 @@ fn render_tracks(
             TrackVariant::Straight => {
                 gizmos.line_2d(a, b, css::DIM_GRAY);
             }
-            TrackVariant::Curved {
-                center,
-                angle: _,
-                radius: _,
-            } => {
+            TrackVariant::Curved { center, .. } => {
                 let center = nodes.get(center).unwrap().translation;
                 gizmos.short_arc_2d_between(center.xy(), a, b, css::DIM_GRAY);
             }
@@ -139,9 +135,7 @@ fn render_switches(
         gizmos.circle_2d(position, 1.0, css::BLACK);
         match switch {
             NodeVariant::Switch {
-                control,
-                inlet: _,
-                outlet,
+                control, outlet, ..
             } => {
                 // repeated block of code :3
                 let active = outlet[*control];
